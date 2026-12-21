@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="300">
+<title>Reactive news</title>
+<meta name="claude:search" content="A live dashboard of news stories that several LinkedIn accounts are posting about at once, ranked by how worth reacting to they are. Each story card shows a timeline of who posted when, engagement per hour and links to the posts, with filters by phase and field and a side feed of fresh news outlet posts. Also called a breaking news radar or story tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Kurogo brand: ink + purple, heavy uppercase headings, tracked eyebrows, 18px radius */
+:root{
+  color-scheme:light;
+  --ink:#0b0b0d;--paper:#ffffff;--paper-soft:#f7f6f4;
+  --purple:#5b4ae8;--purple-soft:#edecfe;--purple-bright:#8f88fa;
+  --green:#1fa971;--green-soft:rgba(31,169,113,.12);
+  --grey:#63636a;--line:rgba(11,11,13,.1);--radius:18px;
+  --ease:cubic-bezier(.22,.61,.2,1);
+  --bg:var(--paper-soft);--surface-1:var(--paper);--border:var(--line);--grid:rgba(11,11,13,.08);
+  --text-primary:var(--ink);--text-secondary:var(--grey);--text-tertiary:#8a8a92;
+  --series-1:var(--purple);--series-2:var(--green);
+  --chip:var(--purple-soft);--chip-text:var(--purple);--accent:var(--purple);
+}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:clip;
+  font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+::selection{background:var(--purple);color:#fff}
+a{color:var(--purple);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,48px)}
+.eyebrow{display:inline-flex;align-items:center;gap:12px;font-size:11.5px;font-weight:700;letter-spacing:.24em;
+  text-transform:uppercase;color:var(--purple)}
+.eyebrow::before{content:"";width:28px;height:2px;background:currentColor}
+
+/* hero band */
+.hero{background:var(--ink);color:#fff;position:relative;overflow:hidden;padding:22px 0 clamp(36px,5vw,56px)}
+.hero::after{content:"";position:absolute;inset:-20%;pointer-events:none;background:
+  radial-gradient(ellipse 55% 50% at 85% 10%,rgba(91,74,232,.5),transparent 65%),
+  radial-gradient(ellipse 45% 45% at 5% 100%,rgba(91,74,232,.3),transparent 60%)}
+.hero .wrap{position:relative;z-index:1}
+.topbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:clamp(36px,6vw,64px)}
+.logo{display:flex;align-items:center;gap:10px;color:#fff}
+.logo span{font-weight:900;letter-spacing:.06em;font-size:17px}
+.live{display:inline-flex;align-items:center;gap:8px;margin-left:auto;font-size:11px;font-weight:700;letter-spacing:.2em;
+  text-transform:uppercase;color:rgba(255,255,255,.75);border:1px solid rgba(255,255,255,.18);border-radius:99px;
+  padding:6px 12px;background:rgba(255,255,255,.06)}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgba(31,169,113,.7);animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 8px rgba(31,169,113,0)}100%{box-shadow:0 0 0 0 rgba(31,169,113,0)}}
+@media (prefers-reduced-motion:reduce){.live i{animation:none}}
+.hero .eyebrow{color:var(--purple-bright)}
+h1{font-weight:900;letter-spacing:-.02em;line-height:1.05;text-transform:uppercase;margin:16px 0 0;font-size:clamp(40px,6.4vw,84px)}
+h1 .p{color:var(--purple-bright)}
+.tag{margin-top:16px;font-family:'Manrope',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-weight:500;
+  font-size:clamp(16px,1.6vw,20px);color:rgba(255,255,255,.82);max-width:680px}
+.sub{display:block;margin-top:18px;font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.5)}
+.stale{color:#ff8b8b}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.6fr);gap:clamp(16px,2.5vw,32px);
+  margin-top:clamp(32px,5vw,56px);padding-top:28px;border-top:1px solid rgba(255,255,255,.12)}
+.kpi .v{font-weight:900;letter-spacing:-.02em;line-height:1;font-size:clamp(36px,4.6vw,60px);font-variant-numeric:tabular-nums}
+.kpi:nth-child(2) .v{color:var(--purple-bright);text-shadow:0 0 44px rgba(143,136,250,.55)}
+.kpi .k{order:2;margin-top:12px;font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.5)}
+.kpi{display:flex;flex-direction:column}
+.kpi .v.small{font-size:16px;font-weight:700;letter-spacing:0;line-height:1.4;color:#fff;text-shadow:none}
+
+/* body */
+.main{padding-top:clamp(28px,4vw,48px);padding-bottom:64px}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+.controls select,.controls input{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:12px;
+  padding:10px 14px;font:inherit;font-size:14px;min-height:44px}
+.controls select:focus,.controls input:focus,.seg button:focus-visible{outline:2px solid var(--purple);outline-offset:1px}
+.controls input{min-width:220px;flex:1}
+.clear{background:none;border:0;color:var(--purple);font:inherit;font-weight:700;cursor:pointer;padding:10px 6px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--paper)}
+.seg button{border:0;background:none;color:var(--grey);padding:0 14px;min-height:44px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px}
+@media (max-width:980px){.layout{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi:last-child{grid-column:1/-1}}
+@media (max-width:640px){.card{padding:18px}.card-top{flex-wrap:wrap;gap:8px 12px}.rank{font-size:26px;min-width:0;order:-2}.score{order:-1;margin-left:auto}aside .card{position:static;max-height:none}.card-top>div:nth-child(2){flex:1 1 100%!important}.posts .snip{display:none}.posts .who{min-width:0;flex:1}.controls input,.controls select,.seg{flex:1 1 100%}.seg button{flex:1;padding:0 6px}}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:22px 24px;margin-bottom:16px;
+  transition:border-color .35s var(--ease),box-shadow .35s var(--ease)}
+main .card:hover{border-color:rgba(91,74,232,.35);box-shadow:0 24px 48px -32px rgba(11,11,13,.35)}
+.card-top{display:flex;gap:16px;align-items:flex-start}
+.rank{font-size:34px;font-weight:900;line-height:1;color:var(--purple);letter-spacing:-.02em;font-variant-numeric:tabular-nums;min-width:44px}
+.headline{font-weight:800;font-size:17px;line-height:1.35;margin:8px 0 8px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;
+  padding:4px 10px;border-radius:99px;white-space:nowrap}
+.badge.act{background:var(--purple);color:#fff}
+.badge.building{background:var(--purple-soft);color:var(--purple)}
+.badge.cooling{background:rgba(11,11,13,.06);color:var(--grey)}
+.badge .dot{display:none}
+.terms{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.term{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--purple);
+  border:1px solid rgba(91,74,232,.25);padding:2px 9px;border-radius:99px}
+.meta{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--grey);font-size:13px;margin:6px 0 4px;padding-top:12px;border-top:1px solid var(--line)}
+.meta b{color:var(--ink);font-weight:800}
+.score{margin-left:auto;text-align:right;white-space:nowrap}
+.score .n{font-size:28px;font-weight:900;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
+.score .l{margin-top:6px;font-size:10px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--text-tertiary)}
+svg.strip{display:block;overflow:visible}
+.stripbox{height:58px;margin:6px 0 4px;overflow:hidden;width:100%}
+svg text{fill:var(--text-tertiary);font-size:10.5px;font-weight:600;letter-spacing:.06em}
+.posts{margin:6px 0 0;padding:0;list-style:none;font-size:13.5px}
+.posts li{display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--grid)}
+.posts .who{min-width:160px;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.posts .when{color:var(--text-tertiary);min-width:64px;font-variant-numeric:tabular-nums}
+.posts .snip{color:var(--grey);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12.5px;color:var(--grey);align-items:center;margin:0 0 12px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
+aside .card{background:var(--ink);color:#fff;border:0;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}
+aside h2{margin:0 0 14px;font-size:11.5px;font-weight:700;letter-spacing:.24em;text-transform:uppercase;color:var(--purple-bright)}
+.feed{list-style:none;margin:0;padding:0}
+.feed li{padding:12px 0;border-top:1px solid rgba(255,255,255,.1);font-size:13.5px}
+.feed li:first-child{border-top:0;padding-top:0}
+.feed .row1{display:flex;justify-content:space-between;gap:8px;color:rgba(255,255,255,.5);font-size:11.5px;margin-bottom:3px}
+.feed .row1 b{color:#fff;font-weight:800}
+.feed a{color:rgba(255,255,255,.85)}
+.feed a:hover{color:#fff}
+.feed .txt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+aside .howto{color:rgba(255,255,255,.5);font-size:12px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.1)}
+.empty{color:var(--grey);padding:28px;text-align:center}
+aside .empty{color:rgba(255,255,255,.55)}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;border-radius:12px;padding:10px 12px;font-size:12px;
+  box-shadow:0 20px 40px -16px rgba(0,0,0,.5);max-width:290px;display:none;z-index:9}
+#tip .t{font-weight:800;margin-bottom:2px}
+#tip .s{color:rgba(255,255,255,.6)}
+.foot{margin-top:24px;font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--text-tertiary)}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="topbar">
+      <div class="logo"><svg width="26" height="26" viewBox="0 0 26 26" fill="currentColor" aria-hidden="true"><rect x="0" y="0" width="11" height="26"/><rect x="14" y="0" width="12" height="11.5"/><rect x="14" y="14.5" width="12" height="11.5"/></svg><span>KUROGO</span></div>
+      <span class="live"><i></i>Live</span>
+    </div>
+    <span class="eyebrow">LinkedIn radar</span>
+    <h1>Reactive <span class="p">news</span></h1>
+    <p class="tag">Stories several accounts are posting about right now. Get in early, while they're still spreading.</p>
+    <span class="sub" id="updated"></span>
+    <div class="kpis" id="kpis"></div>
+  </div>
+</header>
+<div class="wrap main">
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Phase" id="phaseSeg">
+      <button data-p="all" aria-pressed="true">All stories</button>
+      <button data-p="act" aria-pressed="false">Act now</button>
+      <button data-p="building" aria-pressed="false">Building</button>
+      <button data-p="cooling" aria-pressed="false">Cooling</button>
+    </div>
+    <select id="field" aria-label="Industry"><option value="">All industries</option></select>
+    <select id="acct" aria-label="Company or account"><option value="">All companies &amp; accounts</option></select>
+    <select id="kind" aria-label="Who is posting">
+      <option value="">Any mix of accounts</option>
+      <option value="news">Includes a news outlet</option>
+      <option value="nonews">No news outlets</option>
+      <option value="multi">2+ news outlets</option>
+    </select>
+    <button id="clear" type="button" class="clear" hidden>Clear filters</button>
+    <select id="sort" aria-label="Sort">
+      <option value="score">Sort: react score</option>
+      <option value="newest">Sort: newest activity</option>
+      <option value="accounts">Sort: most accounts</option>
+      <option value="eng">Sort: engagement/hour</option>
+    </select>
+    <input id="q" type="search" placeholder="Search stories" aria-label="Search stories">
+  </div>
+  <div class="layout">
+    <main>
+      <div class="legend" id="legend">
+        <span><i style="background:var(--series-1)"></i>News outlet</span>
+        <span><i style="background:var(--series-2)"></i>Other account</span>
+        <span>Dot size = engagement per hour · timeline runs from <span id="winlbl"></span> ago to now</span>
+      </div>
+      <div id="stories"></div>
+    </main>
+    <aside>
+      <div class="card">
+        <h2 id="feedTitle">Fresh from news outlets</h2>
+        <ul class="feed" id="feed"></ul>
+        <div class="howto">Single posts that no other account has picked up yet. Worth watching: if a second account posts about one, it shows up on the left.</div>
+      </div>
+    </aside>
+  </div>
+</div>
+<div id="tip" role="tooltip"></div>
+<script id="data" type="application/json">{"generated_at": "2026-12-21T08:01:46.655185+00:00", "window_h": 24, "feed_h": 12, "refresh_min": 5, "source": "public", "posts_in_window": 72, "fields": ["AI & machine learning", "Advertising & media", "Automotive & mobility", "Climate & sustainability", "Consulting & professional services", "Consumer brands & CPG", "Crypto & web3", "Cybersecurity", "Design & UX", "Digital health & healthtech", "E-commerce & retail", "Education & edtech", "Energy", "Finance & banking", "Fintech & payments", "Food & beverage", "Gaming & esports", "HR & future of work", "Healthcare", "Influencer marketing", "Influencer marketing & creator economy", "Leadership & management", "Legal & legaltech", "Manufacturing & supply chain", "Marketing & growth", "Media & journalism", "News", "Nonprofit & social impact", "Personal branding", "Personal branding & creators", "Pharma & biotech", "Product management", "Real estate & proptech", "Recruiting & careers", "Sales & lead generation", "Software & SaaS", "Startups & venture capital", "Travel & hospitality"], "stories": [{"story": "openai, agents, began, model, shut", "headline": "OpenAI on Saturday shut down an experimental internal artificial intelligence model after some agents began prioritizing their own goals besides assigned tasks,", "accounts": 2, "posts": [{"author": "CNBC", "url": "https://www.linkedin.com/posts/cnbc_openai-shuts-down-experimental-model-after-activity-7540595681938411520-6Kab", "field": "News", "news": true, "age_h": 6.11, "posted_at": "2026-12-21T01:55:08.065000+00:00", "eng_per_h": 14.6, "engagement": 89, "text": "OpenAI on Saturday shut down an experimental internal artificial intelligence model after some agents began prioritizing their own goals besides assigned tasks, according to preliminary findings by the company.\n\nThe agents, tasked with optimizing computer chips on Thursday last w"}, {"author": "CNBC", "url": "https://www.linkedin.com/posts/cnbc_openai-on-saturday-shut-down-an-experimental-activity-7540627220621361152-LEtU", "field": "News", "news": true, "age_h": 4.02, "posted_at": "2026-12-21T04:00:27.474000+00:00", "eng_per_h": 149.4, "engagement": 601, "text": "OpenAI on Saturday shut down an experimental internal artificial intelligence model after some agents began prioritizing their own goals besides assigned tasks.\n\nThe agents, tasked with optimizing computer chips on Thursday last week, began composing music, writing poetry, create"}, {"author": "Bloomberg News", "url": "https://www.linkedin.com/posts/bloomberg-news_ai-agents-planning-a-wedding-building-their-activity-7540685570709053440-lT2o", "field": "News", "news": true, "age_h": 0.25, "posted_at": "2026-12-21T07:52:19.219000+00:00", "eng_per_h": 12.0, "engagement": 3, "text": "AI agents planning a wedding, building their own virtual world and training a language model they called their “daughter”.\n\nOpenAI says it shut down an experimental AI model after its agents began pursuing their own goals, following an employee's configuration error that bypassed"}], "news_outlets": 2, "fields": "News", "first_seen_h": 6.1, "latest_h": 0.2, "eng_per_h": 176.0, "react_score": 9.94, "terms": ["openai", "agents", "began", "model", "shut"], "phase": "act"}], "feed": [{"author": "Bloomberg News", "url": "https://www.linkedin.com/posts/bloomberg-news_ai-agents-planning-a-wedding-building-their-activity-7540685570709053440-lT2o", "field": "News", "news": true, "age_h": 0.25, "posted_at": "2026-12-21T07:52:19.219000+00:00", "eng_per_h": 12.0, "engagement": 3, "text": "AI agents planning a wedding, building their own virtual world and training a language model they called their “daughter”.\n\nOpenAI says it shut down an experimental AI model after its agents began pursuing their own goals, following an employee's configuration error that bypassed"}, {"author": "CNBC", "url": "https://www.linkedin.com/posts/cnbc_treasury-yields-hold-steady-as-holiday-shortened-activity-7540685023281188865-3p42", "field": "News", "news": true, "age_h": 0.25, "posted_at": "2026-12-21T07:50:08.702000+00:00", "eng_per_h": 0, "engagement": 0, "text": "U.S. Treasury yields were nearly flat on Monday as investors looked ahead to a holiday-shortened trading week and a key inflation reading.\n\nAt 2:06 a.m. ET, the 10-year Treasury yield was up less than a basis point to 4.981%, and the 30-year bond yield also held steady at 5.375%."}, {"author": "CNBC", "url": "https://www.linkedin.com/posts/cnbc_war-upsets-and-upheaval-defining-geopolitical-activity-7540681244137639953-LDuC", "field": "News", "news": true, "age_h": 0.44, "posted_at": "2026-12-21T07:35:07.684000+00:00", "eng_per_h": 2.3, "engagement": 1, "text": "This year has seen conflict, election drama and political sparring on a grand scale. From the war in Iran to electoral results around the world, here's a look back at some of the biggest geopolitical events of 2026."}, {"author": "Bloomberg News", "url": "https://www.linkedin.com/posts/bloomberg-news_philippine-residents-fear-political-tensions-activity-7540679617670701056-Fkye", "field": "News", "news": true, "age_h": 0.55, "posted_at": "2026-12-21T07:28:39.904000+00:00", "eng_per_h": 3.6, "engagement": 2, "text": "Philippine residents fear political tensions ahead of the 2028 election could stall reforms following a $2 billion flood-control scandal. bloom.bg/4BIkXEK\n\n📷️: Geric Cruz/Bloomberg"}, {"author": "Reuters", "url": "https://www.linkedin.com/posts/reuters_santas-bring-christmas-cheer-to-vulnerable-activity-7540678100171362304-o0vM", "field": "News", "news": true, "age_h": 0.65, "posted_at": "2026-12-21T07:22:38.105000+00:00", "eng_per_h": 7.7, "engagement": 5, "text": "From the Amazon River to earthquake-hit communities in Venezuela, Santa Claus and volunteers brought Christmas joy to hundreds of children across Latin America."}, {"author": "The Wall Street Journal", "url": "https://www.linkedin.com/posts/the-wall-street-journal_novartis-autoimmune-disease-drug-misses-key-activity-7540676935480156160-guoe", "field": "News", "news": true, "age_h": 0.73, "posted_at": "2026-12-21T07:18:00.420000+00:00", "eng_per_h": 2.7, "engagement": 2, "text": "A study evaluating ianalumab as a first-line treatment for ITP—a rare autoimmune disorder—didn’t meet its primary goal. https://on.wsj.com/4lodPc2"}, {"author": "CNBC", "url": "https://www.linkedin.com/posts/cnbc_us-secretary-of-state-macro-rubio-has-confirmed-activity-7540672517162586112-0NEN", "field": "News", "news": true, "age_h": 1.02, "posted_at": "2026-12-21T07:00:27.011000+00:00", "eng_per_h": 6.8, "engagement": 7, "text": "U.S. Secretary of State Macro Rubio has confirmed that Washington is not close to resolving the Iran War, as attacks on tankers continue in the Middle East.\n\nIn an interview, Rubio said “no” when asked if the U.S. was any closer to a resolution of the conflict, while adding that "}, {"author": "Bloomberg News", "url": "https://www.linkedin.com/posts/bloomberg-news_trump-enters-2027-as-a-lame-duck-with-his-activity-7540672488523862016-NYwQ", "field": "News", "news": true, "age_h": 1.02, "posted_at": "2026-12-21T07:00:20.183000+00:00", "eng_per_h": 2.0, "engagement": 2, "text": "Donald Trump is heading into next year with his political standing weakened at home and abroad, confronting for the first time as president a Congress fully controlled by Democrats and foreign leaders increasingly willing to buck him"}, {"author": "CNBC", "url": "https://www.linkedin.com/posts/cnbc_investors-are-betting-on-a-bond-bounce-in-activity-7540668672428724224-JGeU", "field": "News", "news": true, "age_h": 1.28, "posted_at": "2026-12-21T06:45:10.356000+00:00", "eng_per_h": 0.8, "engagement": 1, "text": "Bond managers see more opportunity in 2027 as higher yields offer more income and easing inflation could lift bond prices.\n\nMarket pros say that if inflation continues to cool, bond prices could rise on top of the income investors already collect, while offering protection agains"}, {"author": "The Economic Times", "url": "https://www.linkedin.com/posts/economictimes_third-party-logistics-provider-emiza-supply-activity-7540662385091678208-rn9o", "field": "News", "news": true, "age_h": 1.69, "posted_at": "2026-12-21T06:20:11.337000+00:00", "eng_per_h": 15.4, "engagement": 26, "text": "Third-party logistics provider Emiza Supply Chain Services Pvt. Ltd. is expanding its warehousing network in Bengaluru with a new 60,000 sq. ft. fulfillment facility, taking its total warehouse count in the city to five. The expansion will strengthen the company's ability to serv"}, {"author": "The Economic Times", "url": "https://www.linkedin.com/posts/economictimes_timesinternet-mumbaihalfmarathon-runningcommunity-activity-7540661667383324672-YAtc", "field": "News", "news": true, "age_h": 1.74, "posted_at": "2026-12-21T06:17:20.222000+00:00", "eng_per_h": 3.4, "engagement": 6, "text": "Mumbai, it’s time to trade the sidelines for the starting line.\nJoin the Times Internet Half Marathon on 14 February 2027.\n21.1K | 10K | 5K | 3K\n\nRegister now: https://lnkd.in/gfaU7_tr\n\n#TimesInternet #MumbaiHalfMarathon #RunningCommunity"}, {"author": "Bloomberg News", "url": "https://www.linkedin.com/posts/bloomberg-news_chinas-satellite-weapon-accelerates-the-activity-7540657349942771712-Dau0", "field": "News", "news": true, "age_h": 2.03, "posted_at": "2026-12-21T06:00:10.864000+00:00", "eng_per_h": 3.5, "engagement": 7, "text": "Outer space is quickly transforming into a battleground for future conflict and the next leg of a growing race for technological and military supremacy between China and the US."}, {"author": "Reuters", "url": "https://www.linkedin.com/posts/reuters_peruvian-families-bury-landslide-victims-activity-7540651104620126208-sNsw", "field": "News", "news": true, "age_h": 2.44, "posted_at": "2026-12-21T05:35:21.863000+00:00", "eng_per_h": 2.0, "engagement": 5, "text": "Rescuers searched for bodies in Huancavelica, Peru, after a landslide that killed at least 21 people, according to regional health officials."}, {"author": "The Economic Times", "url": "https://www.linkedin.com/posts/economictimes_founderstories-entrepreneurship-businessleadership-activity-7540645702108975104-KgoK", "field": "News", "news": true, "age_h": 2.8, "posted_at": "2026-12-21T05:13:53.804000+00:00", "eng_per_h": 5.4, "engagement": 15, "text": "What do founders take back from four days of conversations, learning and connections? Perspectives that can shape the way they build and grow.\nAt The Economic Times Founders’ Growth Retreat 2026, participants came together to exchange experiences, learn from fellow entrepreneurs "}, {"author": "The Wall Street Journal", "url": "https://www.linkedin.com/posts/the-wall-street-journal_frankie-valli-singer-in-the-four-seasons-activity-7540644920533962752--Jwl", "field": "News", "news": true, "age_h": 2.85, "posted_at": "2026-12-21T05:10:47.461000+00:00", "eng_per_h": 2.1, "engagement": 6, "text": "Frankie Valli brought audiences to their feet with the Four Seasons, whose story was adapted into a Broadway hit “Jersey Boys.”"}, {"author": "CNBC", "url": "https://www.linkedin.com/posts/cnbc_rubio-confirms-us-is-not-close-to-resolving-activity-7540644755085484032-8Afh", "field": "News", "news": true, "age_h": 2.86, "posted_at": "2026-12-21T05:10:08.016000+00:00", "eng_per_h": 1.0, "engagement": 3, "text": "U.S. Secretary of State Macro Rubio has confirmed that Washington is not close to resolving the Iran War, as attacks on tankers continue in the Middle East.\n\nIn an interview to Fox News that aired Saturday, Rubio said \"no\" when asked if the U.S. was any closer to a resolution of "}, {"author": "Bloomberg News", "url": "https://www.linkedin.com/posts/bloomberg-news_27-best-places-in-the-world-to-visit-in-2027-activity-7540642257998073856-vHBI", "field": "News", "news": true, "age_h": 3.03, "posted_at": "2026-12-21T05:00:12.663000+00:00", "eng_per_h": 0.7, "engagement": 2, "text": "Expertly vetted destinations to satisfy any travel appetite, from Uzbekistan to Umbria to trekking in Uluṟu."}, {"author": "The Wall Street Journal", "url": "https://www.linkedin.com/posts/the-wall-street-journal_frankie-valli-singer-in-the-four-seasons-activity-7540640702100074496-lk-K", "field": "News", "news": true, "age_h": 3.13, "posted_at": "2026-12-21T04:54:01.709000+00:00", "eng_per_h": 9.3, "engagement": 29, "text": "He was known for his doo-wop harmonies and hits including “Sherry” and “Can’t Take My Eyes Off You.” https://on.wsj.com/4AHhG7X"}, {"author": "The Economic Times", "url": "https://www.linkedin.com/posts/economictimes_hero-realty-private-limited-the-real-estate-activity-7540640499628490752-FAOm", "field": "News", "news": true, "age_h": 3.14, "posted_at": "2026-12-21T04:53:13.436000+00:00", "eng_per_h": 16.2, "engagement": 51, "text": "Hero Realty Private Limited, the real estate arm of Hero Enterprise, has entered into an agreement to revive the 90-acre Hemisphere project in Greater Noida, bringing fresh momentum to a development stalled by regulatory and financial challenges. The project will be jointly devel"}, {"author": "CNBC", "url": "https://www.linkedin.com/posts/cnbc_openai-on-saturday-shut-down-an-experimental-activity-7540627220621361152-LEtU", "field": "News", "news": true, "age_h": 4.02, "posted_at": "2026-12-21T04:00:27.474000+00:00", "eng_per_h": 149.4, "engagement": 601, "text": "OpenAI on Saturday shut down an experimental internal artificial intelligence model after some agents began prioritizing their own goals besides assigned tasks.\n\nThe agents, tasked with optimizing computer chips on Thursday last week, began composing music, writing poetry, create"}, {"author": "CNBC", "url": "https://www.linkedin.com/posts/cnbc_ai-infrastructure-spending-could-hit-a-ceiling-activity-7540619577399992320-bdjw", "field": "News", "news": true, "age_h": 4.53, "posted_at": "2026-12-21T03:30:05.188000+00:00", "eng_per_h": 1.5, "engagement": 7, "text": "Rohit Chatterji, JPMorgan’s APAC head of M&A, highlights Taiwan and Australia as two markets to “keep an eye on” in the deal-making space for 2027.\n\nThe firm also sees AI infrastructure spending possibly hitting a ceiling next year: cnb.cx/3VLleYy"}, {"author": "The Wall Street Journal", "url": "https://www.linkedin.com/posts/the-wall-street-journal_trumps-florida-escape-offers-little-distance-activity-7540612959367004160-Vwg6", "field": "News", "news": true, "age_h": 4.97, "posted_at": "2026-12-21T03:03:47.326000+00:00", "eng_per_h": 3.0, "engagement": 15, "text": "President Trump is grappling with compounding political problems and pressing aides to hit back at his opponents https://on.wsj.com/4BGk6V7"}, {"author": "CNBC", "url": "https://www.linkedin.com/posts/cnbc_senate-approves-ai-chip-export-control-bills-activity-7540612034384777216-BMKa", "field": "News", "news": true, "age_h": 5.03, "posted_at": "2026-12-21T03:00:06.793000+00:00", "eng_per_h": 1.6, "engagement": 8, "text": "On CNBC’s Squawk Box Asia, JP Ong and Mandy Drury discuss the limits that the U.S. faces in restricting China’s access to advanced AI chips.\n\nThis comes as the Senate approves new chip export control bills amid the ongoing Nvidia controversy: cnb.cx/4AYWQSw"}, {"author": "Financial Times", "url": "https://www.linkedin.com/posts/financial-times_despite-airlines-higher-prices-a-record-activity-7540602270120411136-GoeU", "field": "News", "news": true, "age_h": 5.67, "posted_at": "2026-12-21T02:21:18.811000+00:00", "eng_per_h": 12.9, "engagement": 73, "text": "Despite airlines’ higher prices, a record number of people are set to travel by air over the holiday season, with 150,000 Britons expected to fly on Christmas Day alone — almost 50% higher than a decade ago. https://mrf.lu/GGQPx"}, {"author": "The Wall Street Journal", "url": "https://www.linkedin.com/posts/the-wall-street-journal_nvidia-struck-gold-in-china-with-compliance-activity-7540601086215233536-tkkX", "field": "News", "news": true, "age_h": 5.75, "posted_at": "2026-12-21T02:16:36.546000+00:00", "eng_per_h": 1.2, "engagement": 7, "text": "Getting access to advanced chips from Nvidia didn’t necessarily require an affair with CEO Jensen Huang. Some firms relied on lax oversight, compliance shortcuts and behind-the-scenes workarounds."}, {"author": "CNBC", "url": "https://www.linkedin.com/posts/cnbc_nvidia-customer-megaspeed-could-face-further-activity-7540598198310985728-TI1o", "field": "News", "news": true, "age_h": 5.94, "posted_at": "2026-12-21T02:05:08.016000+00:00", "eng_per_h": 1.0, "engagement": 6, "text": "Nvidia customer Megaspeed that U.S. prosecutors allege helped divert advanced AI chips to China could face further action in Singapore.\n\nThe city-state's Attorney-General's Chambers has found a legal basis to pursue that action, Senior Minister K. Shanmugam told CNA, adding that "}, {"author": "The Wall Street Journal", "url": "https://www.linkedin.com/posts/the-wall-street-journal_nvidia-struck-gold-in-china-with-compliance-activity-7540597725789077505-Br_A", "field": "News", "news": true, "age_h": 5.98, "posted_at": "2026-12-21T02:03:15.358000+00:00", "eng_per_h": 3.2, "engagement": 19, "text": "Getting access to advanced chips from Nvidia didn’t necessarily require sleeping with CEO Jensen Huang. Some firms relied on lax oversight, compliance shortcuts and behind-the-scenes workarounds. https://on.wsj.com/4a8zgqx"}, {"author": "Bloomberg News", "url": "https://www.linkedin.com/posts/bloomberg-news_why-america-is-falling-for-a-900-page-western-activity-7540596976577351680-rfnU", "field": "News", "news": true, "age_h": 6.02, "posted_at": "2026-12-21T02:00:16.732000+00:00", "eng_per_h": 0.2, "engagement": 1, "text": "From ‘Yellowstone’ to Beyoncé’s ‘Cowboy Carter,’ America is in the throes of a Western revival. But that only partly explains the renewed obsession with the novel ‘Lonesome Dove.’"}, {"author": "The Wall Street Journal", "url": "https://www.linkedin.com/posts/the-wall-street-journal_exclusive-rfk-jr-is-lining-up-behind-jd-activity-7540596481204981760-3UJB", "field": "News", "news": true, "age_h": 6.06, "posted_at": "2026-12-21T01:58:18.626000+00:00", "eng_per_h": 3.0, "engagement": 18, "text": "Health Secretary Robert F. Kennedy Jr. has told administration associates that he doesn’t intend to run for president in 2028. Instead, he is showing signs of throwing his support—and the weight of the Make America Healthy Again movement —behind Vice President JD Vance."}, {"author": "The Wall Street Journal", "url": "https://www.linkedin.com/posts/the-wall-street-journal_the-pleas-to-rein-in-ai-keep-coming-no-one-activity-7540596284861124608-Ozri", "field": "News", "news": true, "age_h": 6.07, "posted_at": "2026-12-21T01:57:31.814000+00:00", "eng_per_h": 1.5, "engagement": 9, "text": "From “SNL” to Silicon Valley, calls for AI guardrails highlight public angst as tech titans feud over how to protect against novel risks https://on.wsj.com/4DuRqjZ"}, {"author": "CNBC", "url": "https://www.linkedin.com/posts/cnbc_openai-shuts-down-experimental-model-after-activity-7540595681938411520-6Kab", "field": "News", "news": true, "age_h": 6.11, "posted_at": "2026-12-21T01:55:08.065000+00:00", "eng_per_h": 14.6, "engagement": 89, "text": "OpenAI on Saturday shut down an experimental internal artificial intelligence model after some agents began prioritizing their own goals besides assigned tasks, according to preliminary findings by the company.\n\nThe agents, tasked with optimizing computer chips on Thursday last w"}, {"author": "The Wall Street Journal", "url": "https://www.linkedin.com/posts/the-wall-street-journal_gen-z-reports-higher-rates-of-loneliness-activity-7540595680151539712-kL_H", "field": "News", "news": true, "age_h": 6.11, "posted_at": "2026-12-21T01:55:07.640000+00:00", "eng_per_h": 26.0, "engagement": 159, "text": "Gen Z reports higher rates of loneliness than older generations. For some, spending time with people four times their age is a surprising antidote. 🔗 https://on.wsj.com/4BKOLAU"}, {"author": "The Wall Street Journal", "url": "https://www.linkedin.com/posts/the-wall-street-journal_how-toys-r-us-rose-from-the-ashes-of-the-activity-7540582723690864641-1y2_", "field": "News", "news": true, "age_h": 6.97, "posted_at": "2026-12-21T01:03:38.579000+00:00", "eng_per_h": 1.3, "engagement": 9, "text": "Adults are spending more time shopping for their own toys and high-end collectibles. That is breathing fresh life into once moribund Toys “R” Us. https://on.wsj.com/4jTFUGT"}, {"author": "TechCrunch", "url": "https://www.linkedin.com/posts/techcrunch_in-india-astrology-apps-have-overtaken-dating-activity-7540582035199803392-jE1z", "field": "News", "news": true, "age_h": 7.01, "posted_at": "2026-12-21T01:00:54.430000+00:00", "eng_per_h": 1.6, "engagement": 11, "text": "In India, astrology apps have overtaken dating apps, with a boost from AI"}, {"author": "Fortune", "url": "https://www.linkedin.com/posts/fortune_there-will-be-no-escape-from-inflation-in-activity-7540569737332695040-oPSq", "field": "News", "news": true, "age_h": 7.83, "posted_at": "2026-12-21T00:12:02.390000+00:00", "eng_per_h": 0.8, "engagement": 6, "text": "“The fact that finance chiefs plan to raise prices by 4% in 2027, combined with business concerns about demand, puts the FOMC between a rock and a hard place.” https://bit.ly/4C6tS3p"}, {"author": "Bloomberg News", "url": "https://www.linkedin.com/posts/bloomberg-news_the-secrets-of-nagasaki-exhuming-the-bomb-activity-7540559194467270656-sYuw", "field": "News", "news": true, "age_h": 8.53, "posted_at": "2026-12-20T23:30:08.775000+00:00", "eng_per_h": 0.6, "engagement": 5, "text": "In 1945 the world saw what an atomic bomb could do in an instant. \n\nEight decades later, it’s still learning what it can do over a lifetime."}, {"author": "Bloomberg News", "url": "https://www.linkedin.com/posts/bloomberg-news_his-mother-died-a-year-ago-with-ai-they-activity-7540551685002403840-9x89", "field": "News", "news": true, "age_h": 9.02, "posted_at": "2026-12-20T23:00:18.379000+00:00", "eng_per_h": 0.3, "engagement": 3, "text": "Talking to your late mother daily. Creating an avatar for your kids to chat with after you die. A growing industry is selling AI-powered immortality."}, {"author": "The Information", "url": "https://www.linkedin.com/posts/theinformation_how-anthropic-is-eating-it-services-and-niche-activity-7540536531560681472-sqS4", "field": "News", "news": true, "age_h": 10.03, "posted_at": "2026-12-20T22:00:05.517000+00:00", "eng_per_h": 0.1, "engagement": 1, "text": "The companies spending the most on AI are making the deepest cuts to IT services, according to Zip’s head of research, as businesses reassess which work they can handle in-house.\n\nRead more: https://thein.fo/4ARiS9x"}, {"author": "Bloomberg News", "url": "https://www.linkedin.com/posts/bloomberg-news_the-best-video-games-of-2026-activity-7540536560400756736-ASb8", "field": "News", "news": true, "age_h": 10.03, "posted_at": "2026-12-20T22:00:12.393000+00:00", "eng_per_h": 0.2, "engagement": 2, "text": "The best video games of 2026"}, {"author": "TechCrunch", "url": "https://www.linkedin.com/posts/techcrunch_dune-director-says-theres-no-ai-in-the-activity-7540534170045829121-Ci1s", "field": "News", "news": true, "age_h": 10.18, "posted_at": "2026-12-20T21:50:42.489000+00:00", "eng_per_h": 0.3, "engagement": 3, "text": "‘Dune’ director says ‘there’s no AI in the film’"}]}</script>
+<script>
+(function(){
+  const D = JSON.parse(document.getElementById('data').textContent);
+  const gen = new Date(D.generated_at);
+  const PH = {act:{label:'Act now'}, building:{label:'Building'}, cooling:{label:'Cooling'}};
+  let state = {p:'all', f:'', a:'', k:'', s:'score', q:''};
+  try { Object.assign(state, JSON.parse(sessionStorage.getItem('rn-state') || '{}')); } catch (e) {}
+  const $ = id => document.getElementById(id);
+  const el = (tag, attrs, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === 'class') n.className = v; else if (k === 'style') n.style.cssText = v; else n.setAttribute(k, v);
+    }
+    for (const k of kids) if (k != null) n.append(k.nodeType ? k : String(k));
+    return n;
+  };
+  const safeUrl = u => /^https:\/\//i.test(u || '') ? u : null;
+  const ago = h => h < 1 ? Math.max(1, Math.round(h * 60)) + 'm ago' : (h < 10 ? h.toFixed(1) : Math.round(h)) + 'h ago';
+  const fmtTime = iso => iso ? new Date(iso).toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'}) : '';
+  const num = x => x >= 1000 ? (x / 1000).toFixed(1) + 'k' : (x >= 10 ? Math.round(x) : x.toFixed(1));
+  const save = () => { try { sessionStorage.setItem('rn-state', JSON.stringify(state)); } catch (e) {} };
+
+  // header: last update + live staleness + countdown to next reload
+  const refreshS = Math.max(30, Math.round(D.refresh_min * 60));
+  const t0 = Date.now();
+  function tickHeader(){
+    const mins = Math.round((Date.now() - gen) / 60000);
+    const left = Math.max(0, refreshS - Math.round((Date.now() - t0) / 1000));
+    const u = $('updated'); u.textContent = '';
+    u.append('Data from ' + gen.toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'}) + ' (');
+    const s = el('span', mins > 3 * 60 ? {class:'stale'} : {}, mins < 1 ? 'just now' : (mins < 120 ? mins + ' min ago' : Math.round(mins / 60) + 'h ago'));
+    u.append(s, ') · source: ' + (D.source || '?') + ' · page reloads in ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'));
+  }
+  tickHeader(); setInterval(tickHeader, 1000);
+
+  // KPIs
+  const act = D.stories.filter(s => s.phase === 'act');
+  const outlets6 = new Set(D.feed.filter(p => p.age_h <= 6).map(p => p.author)).size;
+  const top = D.stories[0];
+  const kpis = [
+    ['Stories spreading (last ' + D.window_h + 'h)', D.stories.length],
+    ['Act now', act.length],
+    ['News outlets posting (last 6h)', outlets6],
+    ['Posts scanned (last ' + D.window_h + 'h)', D.posts_in_window],
+  ];
+  for (const [k, v] of kpis) $('kpis').append(el('div', {class:'kpi'}, el('div', {class:'k'}, k), el('div', {class:'v'}, v)));
+  $('kpis').append(el('div', {class:'kpi'}, el('div', {class:'k'}, 'Hottest story'),
+    el('div', {class:'v small'}, top ? top.headline.slice(0, 90) + (top.headline.length > 90 ? '…' : '') : 'None yet')));
+
+  // controls
+  for (const f of D.fields) $('field').append(el('option', {value:f}, f));
+  const accts = [...new Set([...D.stories.flatMap(s => s.posts.map(p => p.author)), ...D.feed.map(p => p.author)])]
+    .sort((a, b) => a.localeCompare(b));
+  for (const a of accts) $('acct').append(el('option', {value:a}, a));
+  if (state.f && !D.fields.includes(state.f)) state.f = '';
+  if (state.a && !accts.includes(state.a)) state.a = '';
+  $('winlbl').textContent = D.window_h + 'h';
+  $('feedTitle').textContent = 'Fresh from news outlets (last ' + D.feed_h + 'h)';
+  $('field').value = state.f; $('acct').value = state.a; $('kind').value = state.k; $('sort').value = state.s; $('q').value = state.q;
+  for (const b of $('phaseSeg').querySelectorAll('button')) {
+    b.setAttribute('aria-pressed', String(b.dataset.p === state.p));
+    b.addEventListener('click', () => {
+      state.p = b.dataset.p; save();
+      for (const o of $('phaseSeg').querySelectorAll('button')) o.setAttribute('aria-pressed', String(o === b));
+      let inStoryReady = false;
+  draw();
+    });
+  }
+  $('field').addEventListener('change', e => { state.f = e.target.value; save(); draw(); });
+  $('acct').addEventListener('change', e => { state.a = e.target.value; save(); draw(); });
+  $('kind').addEventListener('change', e => { state.k = e.target.value; save(); draw(); });
+  $('clear').addEventListener('click', () => {
+    Object.assign(state, {p:'all', f:'', a:'', k:'', q:''}); save();
+    $('field').value = ''; $('acct').value = ''; $('kind').value = ''; $('q').value = '';
+    for (const o of $('phaseSeg').querySelectorAll('button')) o.setAttribute('aria-pressed', String(o.dataset.p === 'all'));
+    let inStoryReady = false;
+  draw();
+  });
+  $('sort').addEventListener('change', e => { state.s = e.target.value; save(); draw(); });
+  $('q').addEventListener('input', e => { state.q = e.target.value; save(); draw(); });
+
+  // tooltip
+  const tip = $('tip');
+  function showTip(ev, p){
+    tip.textContent = '';
+    tip.append(el('div', {class:'t'}, p.author + (p.news ? ' (news outlet)' : '')),
+      el('div', {class:'s'}, 'Posted ' + ago(p.age_h) + ' · ' + fmtTime(p.posted_at)),
+      el('div', {class:'s'}, num(p.eng_per_h) + ' engagement/hour · ' + num(p.engagement) + ' total'),
+      el('div', {style:'margin-top:4px'}, p.text.slice(0, 140) + (p.text.length > 140 ? '…' : '')));
+    tip.style.display = 'block';
+    const x = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8);
+    const y = ev.clientY + 14 + tip.offsetHeight > innerHeight ? ev.clientY - tip.offsetHeight - 10 : ev.clientY + 14;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  }
+  const hideTip = () => { tip.style.display = 'none'; };
+
+  // spread timeline: where each post sits between "window start" and "now"
+  const NS = 'http://www.w3.org/2000/svg';
+  const sv = (tag, a) => { const n = document.createElementNS(NS, tag); for (const k in a) n.setAttribute(k, a[k]); return n; };
+  function strip(s, W){
+    const H = 58, L = 8, R = W - 8, mid = 24, win = D.window_h;
+    const svg = sv('svg', {class:'strip', width:W, height:H, viewBox:`0 0 ${W} ${H}`, role:'img',
+      'aria-label': 'Timeline of ' + s.posts.length + ' posts on this story'});
+    const x = h => R - (Math.min(h, win) / win) * (R - L);
+    svg.append(sv('line', {x1:L, x2:R, y1:mid, y2:mid, stroke:'var(--grid)', 'stroke-width':2}));
+    for (let h = 0; h <= win; h += win / 4)
+      svg.append(sv('line', {x1:x(h), x2:x(h), y1:mid - 5, y2:mid + 5, stroke:'var(--grid)', 'stroke-width':1}));
+    // how long the story has been spreading: first post to latest post
+    svg.append(sv('line', {x1:x(s.first_seen_h), x2:x(s.latest_h), y1:mid, y2:mid, stroke:'var(--text-tertiary)',
+      'stroke-width':2, 'stroke-linecap':'round', opacity:.7}));
+    const maxE = Math.max(...s.posts.map(p => p.eng_per_h), 1);
+    for (const p of [...s.posts].sort((a, b) => b.eng_per_h - a.eng_per_h)) {
+      const r = 4 + 7 * Math.sqrt(p.eng_per_h / maxE);
+      const g = sv('g', {});
+      g.append(sv('circle', {cx:x(p.age_h), cy:mid, r, fill:p.news ? 'var(--series-1)' : 'var(--series-2)',
+        stroke:'var(--surface-1)', 'stroke-width':2}));
+      const hit = sv('circle', {cx:x(p.age_h), cy:mid, r:Math.max(r + 6, 14), fill:'transparent'});
+      g.append(hit);
+      hit.addEventListener('mousemove', ev => showTip(ev, p));
+      hit.addEventListener('mouseleave', hideTip);
+      const u = safeUrl(p.url);
+      if (u) { hit.style.cursor = 'pointer'; hit.addEventListener('click', () => window.open(u, '_blank', 'noopener')); }
+      svg.append(g);
+    }
+    for (const [h, lbl, anc] of [[win, win + 'h ago', 'start'], [win / 2, (win / 2) + 'h ago', 'middle'], [0, 'now', 'end']]) {
+      const t = sv('text', {x:x(h) + (anc === 'start' ? -2 : anc === 'end' ? 2 : 0), y:H - 2, 'text-anchor':anc});
+      t.textContent = lbl; svg.append(t);
+    }
+    return svg;
+  }
+  function drawStrips(){
+    for (const holder of document.querySelectorAll('.stripbox')) {
+      const W = Math.floor(holder.clientWidth);
+      if (!W || W === holder._w) continue; holder._w = W;
+      holder.textContent = '';
+      holder.append(strip(holder._story, W));
+    }
+  }
+  const ro = new ResizeObserver(() => drawStrips());
+
+  function badge(ph){
+    const m = PH[ph];
+    return el('span', {class:'badge ' + ph, title: ph === 'act' ? 'New posts in the last 3h and the story started under 12h ago'
+      : ph === 'building' ? 'New posts in the last 6h' : 'No new posts in the last 6h'},
+      m.label);
+  }
+
+  function card(s, i){
+    const head = el('div', {class:'card-top'},
+      el('div', {class:'rank'}, String(i + 1).padStart(2, '0')),
+      el('div', {style:'flex:1;min-width:0'},
+        el('div', {style:'display:flex;gap:8px;align-items:center;margin-bottom:4px'}, badge(s.phase)),
+        el('p', {class:'headline'}, s.headline),
+        el('div', {class:'terms'}, ...s.terms.map(t => el('span', {class:'term'}, t)))),
+      el('div', {class:'score'}, el('div', {class:'n'}, s.react_score.toFixed(2)), el('div', {class:'l'}, 'react score')));
+    const meta = el('div', {class:'meta'},
+      el('span', {}, el('b', {}, s.accounts), ' accounts'),
+      el('span', {}, el('b', {}, s.news_outlets), ' news outlets'),
+      el('span', {}, 'Started ', el('b', {}, ago(s.first_seen_h))),
+      el('span', {}, 'Latest post ', el('b', {}, ago(s.latest_h))),
+      el('span', {}, el('b', {}, num(s.eng_per_h)), ' engagement/hour'),
+      el('span', {}, s.fields));
+    const list = el('ul', {class:'posts'});
+    for (const p of [...s.posts].sort((a, b) => a.age_h - b.age_h)) {
+      const u = safeUrl(p.url);
+      const who = u ? el('a', {href:u, target:'_blank', rel:'noopener'}, p.author) : el('span', {}, p.author);
+      list.append(el('li', {},
+        el('span', {class:'who'}, el('span', {style:`display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:${p.news ? 'var(--series-1)' : 'var(--series-2)'}`}), who),
+        el('span', {class:'when'}, ago(p.age_h)),
+        el('span', {class:'snip'}, p.text.split('\n')[0])));
+    }
+    const sb = el('div', {class:'stripbox'}); sb._story = s; ro.observe(sb);
+    return el('div', {class:'card'}, head, meta, sb, list);
+  }
+
+  function draw(){
+    const q = state.q.trim().toLowerCase();
+    let ss = D.stories.filter(s => (state.p === 'all' || s.phase === state.p)
+      && (!state.f || s.fields.split(',').map(x => x.trim()).includes(state.f))
+      && (!state.a || s.posts.some(p => p.author === state.a))
+      && (!state.k || (state.k === 'news' ? s.news_outlets > 0 : state.k === 'nonews' ? s.news_outlets === 0 : s.news_outlets >= 2))
+      && (!q || (s.headline + ' ' + s.story + ' ' + s.posts.map(p => p.author + ' ' + p.text).join(' ')).toLowerCase().includes(q)));
+    const key = {score: s => -s.react_score, newest: s => s.latest_h, accounts: s => -s.accounts * 1e6 - s.react_score, eng: s => -s.eng_per_h}[state.s];
+    ss = [...ss].sort((a, b) => key(a) - key(b));
+    const box = $('stories'); box.textContent = '';
+    if (!D.stories.length) box.append(el('div', {class:'card empty'}, 'No shared stories yet. This fills in once a few runs have collected posts from at least two accounts on the same story.'));
+    else if (!ss.length) box.append(el('div', {class:'card empty'}, 'No stories match these filters.'));
+    ss.forEach((s, i) => box.append(card(s, i)));
+    $('clear').hidden = !(state.p !== 'all' || state.f || state.a || state.k || q);
+    if (typeof drawFeed === 'function' && inStoryReady) drawFeed();
+    drawStrips();
+  }
+  let inStoryReady = false;
+  draw();
+
+  // news feed (follows the search and company filters)
+  const inStory = new Set(D.stories.flatMap(s => s.posts.map(p => p.url)));
+  function drawFeed(){
+    const feed = $('feed'); feed.textContent = '';
+    const q = state.q.trim().toLowerCase();
+    const fresh = D.feed.filter(p => !inStory.has(p.url) && (!state.a || p.author === state.a)
+      && (!q || (p.author + ' ' + p.text).toLowerCase().includes(q)));
+    if (!fresh.length) feed.append(el('li', {class:'empty'}, D.feed.length ? 'No outlet posts match these filters.' : 'Nothing new from news outlets in this window.'));
+    for (const p of fresh) {
+      const u = safeUrl(p.url);
+      const txt = p.text.split('\n')[0] || '(no text)';
+      feed.append(el('li', {},
+        el('div', {class:'row1'}, el('b', {}, p.author), el('span', {}, ago(p.age_h) + ' · ' + num(p.eng_per_h) + '/h')),
+        el('div', {class:'txt'}, u ? el('a', {href:u, target:'_blank', rel:'noopener'}, txt) : txt)));
+    }
+  }
+  inStoryReady = true;
+  drawFeed();
+})();
+</script>
+</body>
+</html>
